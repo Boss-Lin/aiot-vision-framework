@@ -1,0 +1,8 @@
+anthropic>=0.40.0
+opencv-python>=4.9.0
+numpy>=1.26.0
+# Dashboard 依賴
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+# 可選：MQTT 支援
+# paho-mqtt>=2.0.0

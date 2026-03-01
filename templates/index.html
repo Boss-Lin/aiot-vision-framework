@@ -1,0 +1,440 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AIoT Vision Dashboard</title>
+<style>
+  :root {
+    --bg-base:    #0d0d1a;
+    --bg-card:    #13132b;
+    --bg-card2:   #1a1a35;
+    --accent:     #4f8ef7;
+    --ok:         #22c55e;
+    --warn:       #f59e0b;
+    --danger:     #ef4444;
+    --unknown:    #94a3b8;
+    --text:       #e2e8f0;
+    --text-muted: #64748b;
+    --border:     #1e2a4a;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg-base);
+    color: var(--text);
+    font-family: 'Courier New', monospace;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 24px;
+    background: var(--bg-card);
+    border-bottom: 1px solid var(--border);
+  }
+  header h1 {
+    font-size: 1.1rem;
+    letter-spacing: 0.12em;
+    color: var(--accent);
+  }
+  header h1 span { color: var(--text-muted); font-size: 0.8rem; margin-left: 8px; }
+
+  #ws-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--text-muted);
+    display: inline-block; margin-right: 6px;
+    transition: background 0.4s;
+  }
+  #ws-dot.connected   { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  #ws-dot.disconnected{ background: var(--danger); }
+  #ws-label { font-size: 0.78rem; color: var(--text-muted); }
+
+  /* ── Main Grid ── */
+  .grid {
+    display: grid;
+    grid-template-columns: 1fr 420px;
+    grid-template-rows: auto 1fr;
+    gap: 14px;
+    padding: 14px;
+    flex: 1;
+  }
+
+  /* ── Video Panel ── */
+  .video-panel {
+    grid-row: 1 / 3;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel-title {
+    padding: 10px 16px;
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    border-bottom: 1px solid var(--border);
+  }
+  #video-feed {
+    width: 100%;
+    flex: 1;
+    object-fit: contain;
+    background: #000;
+    min-height: 0;
+  }
+  .video-footer {
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-top: 1px solid var(--border);
+  }
+  #status-badge {
+    padding: 4px 14px;
+    border-radius: 20px;
+    font-size: 0.82rem;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+    background: #1e293b;
+    color: var(--unknown);
+    transition: all 0.3s;
+  }
+  #status-badge.ok     { background: #14532d55; color: var(--ok);     border: 1px solid var(--ok); }
+  #status-badge.warn   { background: #78350f55; color: var(--warn);   border: 1px solid var(--warn); }
+  #status-badge.danger { background: #7f1d1d55; color: var(--danger); border: 1px solid var(--danger);
+                         animation: pulse-danger 1s infinite; }
+
+  @keyframes pulse-danger {
+    0%, 100% { box-shadow: 0 0 0 0 #ef444466; }
+    50%       { box-shadow: 0 0 0 6px #ef444400; }
+  }
+
+  #trigger-label { font-size: 0.7rem; color: var(--text-muted); }
+
+  /* ── Analysis Panel ── */
+  .analysis-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+  #analysis-content {
+    padding: 14px;
+    flex: 1;
+    font-size: 0.85rem;
+    line-height: 1.65;
+    white-space: pre-wrap;
+    color: var(--text);
+    overflow-y: auto;
+    min-height: 120px;
+  }
+  #analysis-content .placeholder { color: var(--text-muted); }
+  #analysis-time {
+    padding: 6px 14px;
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    border-top: 1px solid var(--border);
+  }
+
+  /* ── Stats + History bottom row ── */
+  .bottom-row {
+    grid-column: 2;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  /* ── Stats Cards ── */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+  }
+  .stat-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px;
+    text-align: center;
+  }
+  .stat-card .label { font-size: 0.68rem; color: var(--text-muted); margin-bottom: 4px; }
+  .stat-card .value { font-size: 1.3rem; color: var(--accent); font-weight: bold; }
+
+  /* ── History Log ── */
+  .history-panel {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+  #history-list {
+    overflow-y: auto;
+    flex: 1;
+    padding: 8px 0;
+  }
+  .history-item {
+    padding: 8px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.75rem;
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 8px;
+    align-items: start;
+    transition: background 0.2s;
+  }
+  .history-item:hover { background: var(--bg-card2); }
+  .history-item:last-child { border-bottom: none; }
+
+  .h-badge {
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.7rem;
+    font-weight: bold;
+    white-space: nowrap;
+  }
+  .h-badge.ok     { background: #14532d55; color: var(--ok); }
+  .h-badge.warn   { background: #78350f55; color: var(--warn); }
+  .h-badge.danger { background: #7f1d1d55; color: var(--danger); }
+  .h-badge.unknown{ background: #1e293b; color: var(--unknown); }
+
+  .h-desc {
+    color: var(--text);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    line-height: 1.5;
+  }
+  .h-time { color: var(--text-muted); font-size: 0.65rem; margin-top: 2px; }
+
+  /* ── Scrollbar ── */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+  /* ── Flash animation for new result ── */
+  @keyframes flash-in {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  .flash-in { animation: flash-in 0.35s ease-out; }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <h1>◉ AIoT Vision Dashboard <span>v1.0</span></h1>
+  <div style="display:flex;align-items:center;">
+    <span id="ws-dot"></span>
+    <span id="ws-label">連線中...</span>
+  </div>
+</header>
+
+<!-- Main Grid -->
+<div class="grid">
+
+  <!-- Left: Live Video -->
+  <div class="video-panel">
+    <div class="panel-title">◈ LIVE FEED</div>
+    <img id="video-feed" src="/video_feed" alt="video" />
+    <div class="video-footer">
+      <div id="status-badge">-- 等待中 --</div>
+      <div id="trigger-label"></div>
+    </div>
+  </div>
+
+  <!-- Right Top: Current Analysis -->
+  <div class="analysis-panel">
+    <div class="panel-title">◈ 最新分析結果</div>
+    <div id="analysis-content">
+      <span class="placeholder">等待分析結果...</span>
+    </div>
+    <div id="analysis-time">--</div>
+  </div>
+
+  <!-- Right Bottom: Stats + History -->
+  <div class="bottom-row">
+
+    <!-- Stats -->
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="label">TOTAL FRAMES</div>
+        <div class="value" id="stat-frames">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">API CALLS</div>
+        <div class="value" id="stat-calls">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">TRIGGER RATE</div>
+        <div class="value" id="stat-rate">0%</div>
+      </div>
+    </div>
+
+    <!-- History -->
+    <div class="history-panel">
+      <div class="panel-title">◈ 分析歷史紀錄</div>
+      <div id="history-list">
+        <div style="padding:20px;color:var(--text-muted);font-size:0.78rem;text-align:center;">
+          尚無紀錄
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const STATUS_CLASS = { '正常': 'ok', '警告': 'warn', '危險': 'danger' };
+
+function statusClass(s) { return STATUS_CLASS[s] || 'unknown'; }
+
+function formatTime(ts) {
+  const d = new Date(ts * 1000);
+  return d.toLocaleTimeString('zh-Hant', { hour12: false });
+}
+
+// ── Update Current Analysis ──────────────────
+function updateAnalysis(data) {
+  const badge    = document.getElementById('status-badge');
+  const content  = document.getElementById('analysis-content');
+  const timeEl   = document.getElementById('analysis-time');
+  const trigger  = document.getElementById('trigger-label');
+
+  const cls = statusClass(data.status);
+
+  badge.textContent = `【${data.status}】`;
+  badge.className   = cls;
+
+  content.classList.remove('flash-in');
+  void content.offsetWidth;  // reflow
+  content.classList.add('flash-in');
+  content.textContent = data.description;
+
+  timeEl.textContent = `${formatTime(data.timestamp)}  ·  觸發: ${data.trigger}`;
+  trigger.textContent = '';
+}
+
+// ── Update Stats ─────────────────────────────
+function updateStats(stats) {
+  document.getElementById('stat-frames').textContent = stats.total_frames.toLocaleString();
+  document.getElementById('stat-calls').textContent  = stats.api_calls;
+  document.getElementById('stat-rate').textContent   = stats.trigger_rate;
+}
+
+// ── Render History List ───────────────────────
+function renderHistory(history) {
+  const list = document.getElementById('history-list');
+  if (!history.length) return;
+  list.innerHTML = '';
+  history.forEach(item => {
+    const cls  = statusClass(item.status);
+    const div  = document.createElement('div');
+    div.className = 'history-item';
+    div.innerHTML = `
+      <div>
+        <div class="h-badge ${cls}">${item.status}</div>
+        <div class="h-time">${formatTime(item.timestamp)}</div>
+      </div>
+      <div class="h-desc">${escHtml(item.description)}</div>
+    `;
+    list.appendChild(div);
+  });
+}
+
+// ── Prepend one history item ──────────────────
+function prependHistory(data) {
+  const list = document.getElementById('history-list');
+  // Remove placeholder
+  const ph = list.querySelector('div[style]');
+  if (ph) ph.remove();
+
+  const cls = statusClass(data.status);
+  const div = document.createElement('div');
+  div.className = 'history-item flash-in';
+  div.innerHTML = `
+    <div>
+      <div class="h-badge ${cls}">${data.status}</div>
+      <div class="h-time">${formatTime(data.timestamp)}</div>
+    </div>
+    <div class="h-desc">${escHtml(data.description)}</div>
+  `;
+  list.insertBefore(div, list.firstChild);
+
+  // 保留最多 20 筆
+  while (list.children.length > 20) {
+    list.removeChild(list.lastChild);
+  }
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ── WebSocket ────────────────────────────────
+let ws, retryDelay = 1000;
+
+function connect() {
+  const dot   = document.getElementById('ws-dot');
+  const label = document.getElementById('ws-label');
+
+  ws = new WebSocket(`ws://${location.host}/ws`);
+
+  ws.onopen = () => {
+    dot.className = 'connected';
+    label.textContent = '已連線';
+    retryDelay = 1000;
+  };
+
+  ws.onmessage = (evt) => {
+    const msg = JSON.parse(evt.data);
+
+    if (msg.type === 'init') {
+      renderHistory(msg.history);
+      updateStats(msg.stats);
+      if (msg.history.length > 0) {
+        updateAnalysis(msg.history[0]);
+      }
+    }
+
+    if (msg.type === 'analysis') {
+      updateAnalysis(msg.data);
+      updateStats(msg.stats);
+      prependHistory(msg.data);
+    }
+  };
+
+  ws.onclose = () => {
+    dot.className = 'disconnected';
+    label.textContent = `重連中 (${retryDelay / 1000}s)...`;
+    setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 10000);
+  };
+
+  ws.onerror = () => ws.close();
+}
+
+// Keep WebSocket alive
+setInterval(() => {
+  if (ws && ws.readyState === WebSocket.OPEN) ws.send('ping');
+}, 20000);
+
+connect();
+</script>
+</body>
+</html>

@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+dist/
+build/
+
+# 虛擬環境
+venv/
+.venv/
+env/
+
+# 環境變數（含 API Key，絕對不能上傳）
+.env
+.env.*
+
+# 日誌
+*.log
+
+# 儲存的分析幀
+captured_frames/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# macOS
+.DS_Store
